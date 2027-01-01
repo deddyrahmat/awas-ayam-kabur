@@ -133,9 +133,19 @@ try{
     cube(p,.16,.28,.2,'#2f9e68',0,-.28);cube(p,.13,.34,.15,'#e0a878',0,-.62);
   }));
   fence=group(scene);
-  for(let i=-6;i<=6;i++)if(Math.abs(i)>1)cube(fence,.3,1.9,.2,'#c4894d',i*.42);
-  for(let i=-1;i<=1;i++)cube(fence,.3,1.2,.2,'#c4894d',i*.42,.7); // lubang di bawah
-  cube(fence,5.4,.2,.25,'#a56a35',0,1.4);
+  // papan utuh di kiri-kanan, papan patah tidak rata di atas lubang
+  for(let i=-6;i<=6;i++)if(Math.abs(i)>1)cube(fence,.34,1.9+(i&1)*.08,.2,i&1?'#c4894d':'#b57a40',i*.42);
+  [[-.5,.72],[-.3,1.08],[-.1,.9],[.1,1.16],[.3,.86],[.5,1.02]].forEach(([x,y],i)=>{
+    cube(fence,.19,1.9-y,.2,i&1?'#c4894d':'#b57a40',x,y);cube(fence,.09,.16,.21,'#f1d29b',x+(i&1?.04:-.04),y-.14);});
+  for(const [x,h] of[[-.6,.55],[.6,.34]])cube(fence,.1,h,.22,'#f1d29b',x);
+  cube(fence,1.15,.02,2.6,'#ffe9a8',0,.03,-1.4); // jalan terang di balik lubang
+  for(const [x,z,w] of[[-.5,.5,.4],[.35,.8,.3],[.6,.35,.22],[-.15,1.15,.18]])cube(fence,w,.07,.09,'#d9a566',x,.03,z);
+  for(const [x,z] of[[.1,1.7],[-.2,2.6],[.15,3.5]])cube(fence,.16,.04,.09,'#ffffff',x,.04,z); // bulu menuju lubang
+  for(const x of[-1.75,1.75]){ // peti bertumpuk sebagai pijakan
+    cube(fence,.9,.55,.7,'#9a6a36',x,0,.5);cube(fence,.94,.07,.74,'#d9a566',x,.55,.5);
+    cube(fence,.6,.5,.5,'#a8763f',x*1.08,.62,.4);cube(fence,.64,.07,.54,'#d9a566',x*1.08,1.12,.4);}
+  cube(fence,2.05,.2,.25,'#8a5528',-1.68,1.4);cube(fence,2.05,.2,.25,'#8a5528',1.68,1.4);
+  cube(fence,1.4,.14,.25,'#8a5528',0,1.62);
   bake(fence);
   // 16 helai bulu dalam satu draw call
   bulu=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.04,.1),new THREE.MeshBasicMaterial({color:'#ffffff'}),16);
@@ -145,6 +155,36 @@ try{
 const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x-w/2,y-h,w,h);};
 const text=(s,y,size,c='#fff',x=180)=>{g.fillStyle=c;g.font=`700 ${size}px system-ui,sans-serif`;g.textAlign='center';g.fillText(s,x,y);};
 
+// adegan akhir: hanya tampilan, hasilnya sudah ditentukan aturan main
+function adeganPagar(now){
+  const s=run,jenis=s.over&&s.over.end;
+  cam.position.y=5.2;chaser.rotation.x=0;hero.position.z=0;hero.position.y=0;
+  if(!jenis){body.rotation.y=0;return;}
+  const e=akhir,p=Math.min(1,e/1.8),q=Math.min(1,e/.9),kibas=Math.sin(now/35);
+  body.visible=true;legs.forEach(l=>{l.visible=true;l.position.y=.4;l.scale.y=1;});
+  body.position.y=0;body.scale.y=1;body.rotation.set(0,0,0);chaser.visible=true;
+  let bz=5.5-5.4*q,tunduk=false,tangkap=false;
+  if(jenis==='terbang'){
+    hero.position.x*=1-q;hero.position.z=-6*p*p;hero.position.y=Math.sin(p*Math.PI)*3.4;
+    wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(1.4+kibas*.9));
+    cam.position.y=5.2+Math.sin(p*Math.PI/2)*1.3;
+    if(e>.9)chaser.rotation.x=Math.min(.5,(e-.9)*2); // membentur pagar
+  }else if(jenis==='lubang'){
+    hero.position.x*=1-Math.min(1,e*3);hero.position.z=-5*p;body.scale.y=.55;
+    legs.forEach(l=>{l.position.y=.2;l.scale.y=.5;});
+    tunduk=e>.7;if(e>1)chaser.rotation.x=-.12+Math.sin(now/90)*.07; // tersangkut
+  }else{
+    const m=Math.min(1,e/.8);
+    hero.position.z=Math.sin(m*Math.PI/2)*.9;
+    if(jenis==='pendek')hero.position.y=m<1?Math.sin(m*Math.PI)*1.1:0;
+    body.rotation.z=e>.5?Math.sin(now/110)*.25:0; // pusing
+    wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(e<.8?1.5:.2));
+    bz=5.5-3.6*Math.min(1,e/1.5);tangkap=true;
+  }
+  chaser.position.x+=((tangkap?hero.position.x:0)-chaser.position.x)*.12;
+  chaser.position.z=bz;chaser.position.y=0;chaser.scale.set(.85,tunduk?.5:.85,.85);
+  if(tangkap)lengan.forEach(l=>l.rotation.x=1.6+Math.min(1,e/1.5)*.6);
+}
 let moved=0,abangRun=null,jalur=1,dibaca=0;
 function world(now){
   const s=run,t=s.t+(mode==='run'?acc:0),d=travel(t) // acc: interpolasi agar gerak halus
@@ -212,6 +252,7 @@ function world(now){
     }
     bulu.instanceMatrix.needsUpdate=true;
   }
+  adeganPagar(now);
   R.render(scene,cam);
 }
 
@@ -237,10 +278,9 @@ function draw(now){
     if(s.close>0)text('Abang dekat!',66,18,'#e5484d');
     if(!s.over&&t>=FENCE-WARN){
       text('PAGAR!',120,34,'#20252b');
-      text(s.ups>=2?'⇑':s.down?'⇓':'⇑⇑  atau  ⇓',158,28,'#20252b');
     }
   }
-  if(mode!=='run'){
+  if(mode!=='run'&&mode!=='ending'){
     g.fillStyle='#15181ccc';g.fillRect(30,180,300,250);
     if(mode==='menu'){text('Awas Ayam Kabur',260,32,'#ffd23f');text('Ketuk untuk mulai',320,20);}
     if(mode==='pause'){text(landscape()?'Putar HP ke tegak':'Jeda',290,26);if(!landscape())text('Ketuk untuk lanjut',335,18);}
@@ -248,7 +288,7 @@ function draw(now){
     if(mode==='result'){
       const o=s.over;
       text(o.why,235,28,o.win?'#ffd23f':'#ff8a8d');
-      text(o.win?'★'.repeat(o.stars)+'☆'.repeat(3-o.stars):Math.floor(t/FENCE*100)+'% menuju pagar',285,o.win?40:20,'#fff');
+      text(o.win?'★'.repeat(o.stars)+'☆'.repeat(3-o.stars):o.end?'Tinggal selangkah lagi!':Math.floor(t/FENCE*100)+'% menuju pagar',285,o.win?40:20,'#fff');
       text(`Rekor ${rec.best}%, bintang ${rec.stars}`,330,16);
       text(`Run ${rec.runs}, menang ${rec.wins}`,354,16);
       text('Ketuk: Kabur lagi',402,22,'#ffd23f');

@@ -1,10 +1,13 @@
 'use strict';
 /* ===== APP STATE: menu | run | pause | count | result ===== */
-let mode='menu', run=newRun(), count=0, overAt=0;
+let mode='menu', run=newRun(), count=0, overAt=0, akhir=0;
+const ADEGAN=2.4; // lama adegan di pagar (detik)
+function hasil(){mode='result';overAt=performance.now();}
 function start(){if(!R)return;worst=0;stalls=0;stallSwipe=0;run=newRun();mode='run';audio();sfx('mulai');}
 function pause(){if(mode==='run'||mode==='count')mode='pause';}
 function tap(){
-  if(mode==='menu'||(mode==='result'&&performance.now()-overAt>500)) start();
+  if(mode==='ending'){if(akhir>.3)hasil();}
+  else if(mode==='menu'||(mode==='result'&&performance.now()-overAt>500)) start();
   else if(mode==='pause'&&!landscape()){mode='count';count=3;}
 }
 function input(c){if(mode==='run'){lastSwipe=performance.now();
@@ -15,6 +18,7 @@ function finish(){
   rec.runs++; rec.best=Math.max(rec.best,pct);
   if(run.over.win){rec.wins++;rec.stars=Math.max(rec.stars,run.over.stars);}
   sfx(run.over.win?'menang':'kalah');if(!run.over.win)terkena();
-  save(); mode='result'; overAt=performance.now();
+  save(); akhir=0;
+  if(run.over.end)mode='ending'; else hasil();
 }
 

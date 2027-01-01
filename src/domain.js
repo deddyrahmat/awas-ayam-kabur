@@ -28,7 +28,9 @@ function step(s,dt){
   }
   if(s.t>=FENCE){
     const end=s.ups>=2?'Terbang bebas':s.down?'Lolos diam-diam':null;
-    s.over=end?{win:true,why:end,stars:s.stumbles===0?3:s.stumbles===1?2:1}:{win:false,why:'Mentok pagar'};
+    const adegan=s.ups>=2?'terbang':s.down?'lubang':s.ups===1?'pendek':'diam';
+    s.over=end?{win:true,why:end,end:adegan,stars:s.stumbles===0?3:s.stumbles===1?2:1}
+      :{win:false,why:s.ups===1?'Kurang tinggi!':'Tertangkap di pagar',end:adegan};
   }
 }
 
