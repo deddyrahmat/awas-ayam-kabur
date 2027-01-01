@@ -3,7 +3,7 @@
 const DEPTH=32, LX=1.7;
 const look=t=>1.9-.8*Math.min(1,t/FENCE); // jendela reaksi (detik)
 const travel=t=>-DEPTH*FENCE/.8*Math.log(look(t)/1.9); // jarak tempuh, sinkron dengan rintangan
-let R=null,scene,cam,hero,body,head,legs,wings,chaser,fence;
+let R=null,scene,cam,hero,body,head,legs,wings,chaser,kaki,lengan,fence;
 const rows=[];
 let bulu=null,buluAt=-1e4;
 function terkena(){buluAt=performance.now();try{navigator.vibrate&&navigator.vibrate(120);}catch(e){}}
@@ -22,8 +22,8 @@ try{
   R=new THREE.WebGLRenderer({canvas:document.getElementById('w'),antialias:false,powerPreference:'high-performance'});
   R.setPixelRatio(1);R.setSize(360,640,false);
   scene=new THREE.Scene();
-  scene.background=new THREE.Color('#9fc7d9');scene.fog=new THREE.Fog('#9fc7d9',32,56);
-  cam=new THREE.PerspectiveCamera(62,360/640,.1,70);cam.position.set(0,4.5,7);cam.lookAt(0,1,-5);
+  scene.background=new THREE.Color('#9fc7d9');scene.fog=new THREE.Fog('#9fc7d9',34,58);
+  cam=new THREE.PerspectiveCamera(62,360/640,.1,70);cam.position.set(0,5.2,9);cam.lookAt(0,.8,-5); // cukup jauh agar pengejar terlihat utuh
   // satu material tanpa lampu; bayangan sisi ditanam di warna vertex
   const geo=new THREE.BoxGeometry(1,1,1),flat=new THREE.MeshBasicMaterial({vertexColors:true});
   const base=geo.toNonIndexed(),N=base.attributes.normal;
@@ -90,10 +90,21 @@ try{
     cube(p,.1,.34,.1,'#f5a623',0,-.34);cube(p,.2,.07,.28,'#f5a623',0,-.4,-.08);
   }));
   const bayang=group(hero);cube(bayang,.8,.02,.8,'#4f4941',0,.03);bake(bayang);
+  // abang: tinggi, kaus hijau, sarung merah, rambut hitam (kontras dengan ayam putih)
   chaser=group(scene);
-  cube(chaser,.75,.75,.4,'#2f9e68',0,.4);cube(chaser,.4,.4,.4,'#e0a878',0,1.15);
-  for(const x of[-.2,.2])cube(chaser,.22,.4,.25,'#2b3a55',x);
-  bake(chaser);
+  const anggota=(x,y,z,isi)=>{const p=group(chaser);isi(p);bake(p);p.position.set(x,y,z);return p;};
+  anggota(0,0,0,p=>{
+    cube(p,.68,.68,.36,'#2f9e68',0,.72);cube(p,.72,.16,.4,'#2b3a55',0,.62);
+    cube(p,.76,.2,.42,'#c93a3a',0,1.18);cube(p,.18,.5,.04,'#c93a3a',.2,.74,.2);
+    cube(p,.16,.08,.16,'#e0a878',0,1.4);cube(p,.42,.38,.4,'#e0a878',0,1.46);
+    cube(p,.46,.2,.44,'#241a14',0,1.72,.01);cube(p,.46,.18,.06,'#241a14',0,1.55,.2);
+  });
+  kaki=[-1,1].map(d=>anggota(d*.18,.66,0,p=>{
+    cube(p,.22,.58,.24,'#2b3a55',0,-.58);cube(p,.24,.08,.34,'#ffd23f',0,-.66,-.04);
+  }));
+  lengan=[-1,1].map(d=>anggota(d*.44,1.34,0,p=>{
+    cube(p,.16,.28,.2,'#2f9e68',0,-.28);cube(p,.13,.34,.15,'#e0a878',0,-.62);
+  }));
   fence=group(scene);
   for(let i=-6;i<=6;i++)if(Math.abs(i)>1)cube(fence,.3,1.9,.2,'#c4894d',i*.42);
   for(let i=-1;i<=1;i++)cube(fence,.3,1.2,.2,'#c4894d',i*.42,.7); // lubang di bawah
@@ -136,8 +147,14 @@ function world(now){
   const kedip=!(s.safe>0&&Math.floor(now/80)%2);
   body.visible=kedip;legs.forEach(l=>l.visible=kedip);
   const near=s.close>0||t<2.5||(s.over&&!s.over.win);
-  chaser.position.x+=(hero.position.x+.7-chaser.position.x)*(1-Math.exp(-dt*10));
-  chaser.position.z+=((near?2:3.6)-chaser.position.z)*(1-Math.exp(-dt*5));
+  // pengejar selalu di samping-belakang ayam, menuju sisi tengah, agar tidak menutupinya
+  const sisi=hero.position.x>.5?-1.7:hero.position.x<-.5?1.7:1;
+  chaser.position.x+=(hero.position.x+sisi-chaser.position.x)*(1-Math.exp(-dt*10));
+  chaser.position.z+=((near?2.8:4.2)-chaser.position.z)*(1-Math.exp(-dt*5));
+  const ayun=mode==='run'?Math.sin(t*(near?17:13)):0;
+  chaser.position.y=Math.abs(ayun)*.08;
+  kaki.forEach((k,i)=>k.rotation.x=(i?-1:1)*ayun*.8);
+  lengan.forEach((l,i)=>l.rotation.x=near&&i?2.4+ayun*.2:(i?1:-1)*ayun*.9); // saat dekat, tangan menjulur
   const fz=(FENCE-t)/look(t);
   fence.visible=fz<1.5;fence.position.z=-Math.max(0,fz)*DEPTH-.6;
   const u=(now-buluAt)/1000;
