@@ -13,10 +13,12 @@ canvas{touch-action:none;user-select:none;-webkit-user-select:none;display:block
 #s{position:relative}#c{position:relative}#w{position:absolute;inset:0;width:100%;height:100%}
 #bar{position:absolute;left:5.6%;top:3.75%;width:72.8%;height:2.2%;background:#20252b;pointer-events:none;z-index:1}
 #fill{height:100%;background:#ffd23f;transform-origin:left;transform:scaleX(0);will-change:transform}
+#mute{position:absolute;right:3.8%;top:12.5%;width:11%;aspect-ratio:1;z-index:2;border:0;background:#20252b;color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer}
+#mute[aria-pressed="true"]{text-decoration:line-through;color:#8b929a}
 </style>
 </head>
 <body>
-<div id="s"><canvas id="w"></canvas><canvas id="c" aria-label="Game Ayam Kabur. Panah untuk bergerak, Enter untuk mulai, P untuk jeda."></canvas><div id="bar" hidden><div id="fill"></div></div></div>
+<div id="s"><canvas id="w"></canvas><canvas id="c" aria-label="Game Ayam Kabur. Panah untuk bergerak, Enter untuk mulai, P untuk jeda."></canvas><button id="mute" aria-label="Matikan suara">♪</button><div id="bar" hidden><div id="fill"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 'use strict';
@@ -67,19 +69,56 @@ let rec={best:0,stars:0,runs:0,wins:0};
 try{Object.assign(rec,JSON.parse(localStorage.getItem(KEY))||{});}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rec));}catch(e){}};
 
+/* ===== SUARA: dibuat lewat kode, tanpa file ===== */
+let ac=null,muted=false;
+try{muted=localStorage.getItem(KEY+'.mute')==='1';}catch(e){}
+// [frekuensi awal, akhir, durasi, jeda mulai, bentuk gelombang]
+const SFX={
+  mulai:[[520,760,.07,0,'square'],[520,820,.09,.11,'square']],
+  lompat:[[280,620,.14,0,'triangle']],
+  kepak:[[190,90,.06,0,'sawtooth'],[200,90,.06,.09,'sawtooth'],[210,90,.06,.18,'sawtooth']],
+  sandung:[[900,300,.12,0,'square'],[760,250,.16,.13,'square']],
+  menang:[[523,523,.12,0,'triangle'],[659,659,.12,.13,'triangle'],[784,784,.25,.26,'triangle']],
+  kalah:[[330,220,.2,0,'sawtooth'],[220,90,.35,.22,'sawtooth']]
+};
+function audio(){ // browser hanya mengizinkan suara setelah ada sentuhan
+  const A=window.AudioContext||window.webkitAudioContext;
+  if(!A)return;
+  try{ac=ac||new A();if(ac.state==='suspended')ac.resume();}catch(e){}
+}
+function sfx(name){
+  if(muted||!ac)return;
+  for(const [a,b,dur,wait,type] of SFX[name]){
+    const o=ac.createOscillator(),v=ac.createGain(),at=ac.currentTime+wait;
+    o.type=type;o.frequency.setValueAtTime(a,at);o.frequency.exponentialRampToValueAtTime(b,at+dur);
+    v.gain.setValueAtTime(.08,at);v.gain.exponentialRampToValueAtTime(.001,at+dur);
+    o.connect(v);v.connect(ac.destination);o.start(at);o.stop(at+dur);
+  }
+}
+const muteBtn=document.getElementById('mute');
+const showMute=()=>muteBtn.setAttribute('aria-pressed',muted);
+function toggleMute(){muted=!muted;try{localStorage.setItem(KEY+'.mute',muted?'1':'0');}catch(e){}showMute();}
+muteBtn.addEventListener('click',()=>{audio();toggleMute();muteBtn.blur();});
+addEventListener('pointerdown',audio);addEventListener('pointerup',audio);addEventListener('keydown',audio);
+addEventListener('keydown',e=>{if(e.key==='m')toggleMute();});
+showMute();
+
 /* ===== APP STATE: menu | run | pause | count | result ===== */
 let mode='menu', run=newRun(), count=0, overAt=0;
-function start(){if(!R)return;worst=0;stalls=0;stallSwipe=0;run=newRun();mode='run';}
+function start(){if(!R)return;worst=0;stalls=0;stallSwipe=0;run=newRun();mode='run';audio();sfx('mulai');}
 function pause(){if(mode==='run'||mode==='count')mode='pause';}
 function tap(){
   if(mode==='menu'||(mode==='result'&&performance.now()-overAt>500)) start();
   else if(mode==='pause'&&!landscape()){mode='count';count=3;}
 }
-function input(c){if(mode==='run'){lastSwipe=performance.now();command(run,c);}}
+function input(c){if(mode==='run'){lastSwipe=performance.now();
+  const air=run.air>0,flap=run.flap;command(run,c);
+  if(run.air>0&&!air)sfx('lompat');else if(run.flap&&!flap)sfx('kepak');}}
 function finish(){
   const pct=Math.min(100,Math.floor(run.t/FENCE*100));
   rec.runs++; rec.best=Math.max(rec.best,pct);
   if(run.over.win){rec.wins++;rec.stars=Math.max(rec.stars,run.over.stars);}
+  sfx(run.over.win?'menang':'kalah');
   save(); mode='result'; overAt=performance.now();
 }
 
@@ -304,7 +343,7 @@ function frame(now){
   acc+=Math.min(.25,(now-last)/1000);last=now;
   while(acc>=DT){
     acc-=DT;
-    if(mode==='run'){step(run,DT);if(run.over)finish();}
+    if(mode==='run'){const kena=run.stumbles;step(run,DT);if(run.stumbles>kena)sfx('sandung');if(run.over)finish();}
     else if(mode==='count'){count-=DT;if(count<=0)mode='run';}
   }
   draw(now);requestAnimationFrame(frame);
