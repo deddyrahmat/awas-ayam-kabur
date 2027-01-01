@@ -11,10 +11,12 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;backgrou
 body{display:flex;align-items:center;justify-content:center}
 canvas{touch-action:none;user-select:none;-webkit-user-select:none;display:block}
 #s{position:relative}#c{position:relative}#w{position:absolute;inset:0;width:100%;height:100%}
+#bar{position:absolute;left:5.6%;top:3.75%;width:72.8%;height:2.2%;background:#20252b;pointer-events:none;z-index:1}
+#fill{height:100%;background:#ffd23f;transform-origin:left;transform:scaleX(0);will-change:transform}
 </style>
 </head>
 <body>
-<div id="s"><canvas id="w"></canvas><canvas id="c" aria-label="Game Ayam Kabur. Panah untuk bergerak, Enter untuk mulai, P untuk jeda."></canvas></div>
+<div id="s"><canvas id="w"></canvas><canvas id="c" aria-label="Game Ayam Kabur. Panah untuk bergerak, Enter untuk mulai, P untuk jeda."></canvas><div id="bar" hidden><div id="fill"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 'use strict';
@@ -67,13 +69,13 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rec));}catch(e){}};
 
 /* ===== APP STATE: menu | run | pause | count | result ===== */
 let mode='menu', run=newRun(), count=0, overAt=0;
-function start(){if(!R)return;worst=0;run=newRun();mode='run';}
+function start(){if(!R)return;worst=0;stalls=0;stallSwipe=0;run=newRun();mode='run';}
 function pause(){if(mode==='run'||mode==='count')mode='pause';}
 function tap(){
   if(mode==='menu'||(mode==='result'&&performance.now()-overAt>500)) start();
   else if(mode==='pause'&&!landscape()){mode='count';count=3;}
 }
-function input(c){if(mode==='run')command(run,c);}
+function input(c){if(mode==='run'){lastSwipe=performance.now();command(run,c);}}
 function finish(){
   const pct=Math.min(100,Math.floor(run.t/FENCE*100));
   rec.runs++; rec.best=Math.max(rec.best,pct);
@@ -124,15 +126,14 @@ let R=null,scene,cam,hero,body,wings,chaser,fence;
 const rows=[];
 let shops,stripes;
 // pengukur: fps, frame terlama, dan resolusi adaptif
-let prev=0,sum=0,n=0,worst=0,fps=0,slow=0,ratio=1;
+let prev=0,sum=0,n=0,worst=0,fps=0,stalls=0,stallSwipe=0,lastSwipe=-1e4;
 function meter(now){
   const ms=prev?now-prev:16;prev=now;
   if(mode!=='run'||ms>500)return;
+  if(ms>100){stalls++;if(now-lastSwipe<500)stallSwipe++;}
   sum+=ms;n++;worst=Math.max(worst,ms);
   if(sum<1000)return;
   fps=Math.round(n*1000/sum);sum=0;n=0;
-  slow=fps<45?slow+1:0;
-  if(slow>=2&&ratio>.6){ratio-=.2;slow=0;R.setPixelRatio(ratio);R.setSize(360,640,false);}
 }
 try{
   R=new THREE.WebGLRenderer({canvas:document.getElementById('w'),antialias:false,powerPreference:'high-performance'});
@@ -205,6 +206,7 @@ try{
 const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x-w/2,y-h,w,h);};
 const text=(s,y,size,c='#fff',x=180)=>{g.fillStyle=c;g.font=`700 ${size}px system-ui,sans-serif`;g.textAlign='center';g.fillText(s,x,y);};
 
+let moved=0;
 function world(now){
   const s=run,t=s.t+(mode==='run'?acc:0),d=travel(t) // acc: interpolasi agar gerak halus
 ;
@@ -213,30 +215,39 @@ function world(now){
     const z=(time-t)/look(t);
     row.visible=mode!=='menu'&&z<1.3&&z>-.12;row.position.z=-z*DEPTH;
   }
-  hero.position.x+=((s.lane-1)*LX-hero.position.x)*.4;
+  const dt=Math.min(.1,(now-moved)/1000);moved=now;
+  hero.position.x+=((s.lane-1)*LX-hero.position.x)*(1-Math.exp(-dt*30));
   const up=s.air>0?Math.min(1,s.air/.25):0;
   body.position.y=up*(s.flap?2.2:1.6)+(up||mode!=='run'?0:Math.abs(Math.sin(now/70))*.08);
   body.scale.y=s.duck>0?.5:1;
   body.visible=!(s.safe>0&&Math.floor(now/80)%2);
   wings.forEach((w,i)=>w.rotation.z=s.flap&&s.air>0?(i?1:-1)*(1+Math.sin(now/35)*.6):0);
   const near=s.close>0||t<2.5||(s.over&&!s.over.win);
-  chaser.position.x+=(hero.position.x+.7-chaser.position.x)*.15;
-  chaser.position.z+=((near?2:3.6)-chaser.position.z)*.08;
+  chaser.position.x+=(hero.position.x+.7-chaser.position.x)*(1-Math.exp(-dt*10));
+  chaser.position.z+=((near?2:3.6)-chaser.position.z)*(1-Math.exp(-dt*5));
   const fz=(FENCE-t)/look(t);
   fence.visible=fz<1.5;fence.position.z=-Math.max(0,fz)*DEPTH-.6;
   R.render(scene,cam);
 }
 
+const bar=document.getElementById('bar'),fill=document.getElementById('fill');
+let shown='';
 function draw(now){
   const s=run,t=s.t;
+  if(R){meter(now);world(now);}
+  const playing=mode==='run'||mode==='pause'||mode==='count';
+  bar.hidden=!playing;
+  if(playing)fill.style.transform=`scaleX(${Math.min(1,t/FENCE)})`;
+  const key=[mode,Math.ceil(count),s.close>0,t>=FENCE-WARN,s.ups>=2,s.down,fps,Math.round(worst),landscape(),cv.width].join();
+  if(key===shown)return;
+  shown=key;
   g.clearRect(0,0,360,640);
   if(!R){text('3D tidak bisa dimuat. Muat ulang halaman.',320,15,'#fff');return;}
-  meter(now);world(now);
-  if(mode!=='menu')text(`${fps} fps, terlama ${Math.round(worst)} ms, ${R.info.render.calls} objek, res ${Math.round(ratio*100)}%`,mode==='result'?450:58,11,'#15181c',150);
-  // HUD
+  if(mode!=='menu'){
+    text(`${fps} fps, terlama ${Math.round(worst)} ms, ${R.info.render.calls} objek`,mode==='result'?450:58,11,'#15181c',150);
+    if(mode==='result')text(`jeda >100 ms: ${stalls}, setelah geser: ${stallSwipe}`,466,11,'#15181c');
+  }
   if(mode==='run'||mode==='pause'||mode==='count'){
-    g.fillStyle='#20252b';g.fillRect(20,24,262,14);
-    g.fillStyle='#ffd23f';g.fillRect(22,26,258*Math.min(1,t/FENCE),10);
     box(326,52,40,40,'#20252b');text('II',40,20,'#fff',326);
     if(s.close>0)text('Abang dekat!',66,18,'#e5484d');
     if(!s.over&&t>=FENCE-WARN){
