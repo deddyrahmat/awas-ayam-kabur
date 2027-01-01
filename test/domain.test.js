@@ -1,8 +1,8 @@
 // jalankan: node --test
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm'),path=require('path');
-const src=['level','domain','chaser'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n');
-const G=vm.runInNewContext(src+';({LEVEL,FENCE,newRun,command,step,chaserPlan})');
-const {LEVEL,FENCE,newRun,command,step,chaserPlan}=G;
+const src=['level','domain'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n');
+const G=vm.runInNewContext(src+';({LEVEL,FENCE,newRun,command,step})');
+const {LEVEL,FENCE,newRun,command,step}=G;
 
 // ayam tepat sebelum rintangan jenis k
 function before(k){
@@ -23,14 +23,7 @@ test('tersandung saat dikejar = tertangkap',()=>{const s=before('L');s.close=5;s
 test('dua geser atas = terbang, 3 bintang',()=>{const o=atFence(0,'up','up');assert.equal(o.why,'Terbang bebas');assert.equal(o.stars,3);});
 test('geser bawah = lolos diam-diam',()=>assert.equal(atFence(1,'down').stars,2));
 test('tanpa aksi = mentok pagar',()=>assert.equal(atFence(0).win,false));
-test('abang tidak ke gerobak dan tidak ke jalur ayam',()=>{
-  LEVEL.forEach(([time,row])=>{for(const lane of[0,1,2])for(const from of[0,1,2]){
-    const p=chaserPlan(LEVEL,{t:time-.5,lane},{i:-1,lane:from});
-    if(p.back)assert.ok([0,1,2].every(l=>l===lane||row[l]==='C'));
-    else{assert.notEqual(p.lane,lane);assert.notEqual(row[p.lane],'C');}
-  }});
-});
-test('keputusan abang dikunci setelah rintangan melewati ayam',()=>{
-  const [time]=LEVEL[0],p=chaserPlan(LEVEL,{t:time-.5,lane:1},{i:-1,lane:2});
-  assert.strictEqual(chaserPlan(LEVEL,{t:time+.05,lane:p.lane},p),p);
-});
+// lewatkan n baris tanpa kena (safe)
+const lewat=(s,n)=>{for(let i=0;i<n;i++){s.safe=1;s.t=LEVEL[s.next][0]-.01;step(s,.02);}};
+test('kejaran selesai setelah 4 rintangan',()=>{const s=newRun();s.close=4;lewat(s,3);assert.equal(s.close,1);lewat(s,1);assert.equal(s.close,0);});
+test('abang pembuka tidak membuat sandungan pertama fatal',()=>{const s=before('L');assert.equal(s.intro,4);step(s,.02);assert.equal(s.over,null);assert.equal(s.close,4);});
