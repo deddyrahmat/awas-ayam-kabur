@@ -17,3 +17,7 @@ Siap bikin seisi gang kelabakan? Unduh Awas Ayam Kabur dan buktikan kamu bisa lo
 Tahap 1: prototipe kotak. Deskripsi di atas adalah arah game; belum semua fiturnya ada.
 
 Buka `index.html` di browser (perlu internet untuk memuat Three.js). Geser untuk bergerak, atau pakai tombol panah.
+
+## Struktur
+
+`src/level.js` data level, `src/domain.js` aturan main, `src/render.js` tampilan 3D. Tes aturan main: `node --test`.
