@@ -135,10 +135,12 @@ try{
   fence=group(scene);
   // papan utuh di kiri-kanan, papan patah tidak rata di atas lubang
   for(let i=-6;i<=6;i++)if(Math.abs(i)>1)cube(fence,.34,1.9+(i&1)*.08,.2,i&1?'#c4894d':'#b57a40',i*.42);
-  [[-.5,.72],[-.3,1.08],[-.1,.9],[.1,1.16],[.3,.86],[.5,1.02]].forEach(([x,y],i)=>{
-    cube(fence,.19,1.9-y,.2,i&1?'#c4894d':'#b57a40',x,y);cube(fence,.09,.16,.21,'#f1d29b',x+(i&1?.04:-.04),y-.14);});
-  for(const [x,h] of[[-.6,.55],[.6,.34]])cube(fence,.1,h,.22,'#f1d29b',x);
-  cube(fence,1.15,.02,2.6,'#ffe9a8',0,.03,-1.4); // jalan terang di balik lubang
+  // lubang: bukaan gelap bertepi bergerigi, dibingkai ujung patahan berwarna kayu muda
+  [.7,1.12,1.34,1.2,1.02,.62].forEach((h,i)=>{const x=(i-2.5)*.25;
+    cube(fence,.25,h,.04,'#17100b',x,0,0); // bagian dalam lubang
+    cube(fence,.23,1.9-h,.2,i&1?'#c4894d':'#b57a40',x,h);
+    cube(fence,.25,.11,.23,'#ffe0a3',x,h);cube(fence,.11,.13,.22,'#ffe0a3',x+(i&1?.05:-.05),h-.12);});
+  for(const [x,h] of[[-.76,.74],[.76,.66]])cube(fence,.11,h,.24,'#ffe0a3',x);
   for(const [x,z,w] of[[-.5,.5,.4],[.35,.8,.3],[.6,.35,.22],[-.15,1.15,.18]])cube(fence,w,.07,.09,'#d9a566',x,.03,z);
   for(const [x,z] of[[.1,1.7],[-.2,2.6],[.15,3.5]])cube(fence,.16,.04,.09,'#ffffff',x,.04,z); // bulu menuju lubang
   for(const x of[-1.75,1.75]){ // peti bertumpuk sebagai pijakan
@@ -160,7 +162,7 @@ function adeganPagar(now){
   const s=run,jenis=s.over&&s.over.end;
   cam.position.y=5.2;chaser.rotation.x=0;hero.position.z=0;hero.position.y=0;
   if(!jenis){body.rotation.y=0;return;}
-  const e=akhir,p=Math.min(1,e/1.8),q=Math.min(1,e/.9),kibas=Math.sin(now/35);
+  const e=akhir*1.2,p=Math.min(1,e/1.8),q=Math.min(1,e/.9),kibas=Math.sin(now/35);
   body.visible=true;legs.forEach(l=>{l.visible=true;l.position.y=.4;l.scale.y=1;});
   body.position.y=0;body.scale.y=1;body.rotation.set(0,0,0);chaser.visible=true;
   let bz=5.5-5.4*q,tunduk=false,tangkap=false;

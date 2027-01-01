@@ -1,7 +1,7 @@
 'use strict';
 /* ===== APP STATE: menu | run | pause | count | result ===== */
 let mode='menu', run=newRun(), count=0, overAt=0, akhir=0;
-const ADEGAN=2.4; // lama adegan di pagar (detik)
+const ADEGAN=2; // lama adegan di pagar (detik)
 function hasil(){mode='result';overAt=performance.now();}
 function start(){if(!R)return;worst=0;stalls=0;stallSwipe=0;run=newRun();mode='run';audio();sfx('mulai');}
 function pause(){if(mode==='run'||mode==='count')mode='pause';}
