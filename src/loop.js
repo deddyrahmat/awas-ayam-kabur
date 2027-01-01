@@ -6,6 +6,7 @@ function frame(now){
   while(acc>=DT){
     acc-=DT;
     if(mode==='run'){const kena=run.stumbles;step(run,run.t>=FENCE-WARN?DT*.8:DT); /* gerak lambat di pagar */if(run.stumbles>kena){sfx('sandung');terkena();}if(run.over)finish();}
+    else if(mode==='intro'){akhir+=DT;if(akhir>=PEMBUKA)mode='run';}
     else if(mode==='ending'){akhir+=DT;if(akhir>=ADEGAN)hasil();}
     else if(mode==='count'){count-=DT;if(count<=0)mode='run';}
   }
