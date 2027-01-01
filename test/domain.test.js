@@ -22,7 +22,8 @@ test('tersandung sekali lalu dikejar',()=>{const s=before('L');step(s,.02);asser
 test('tersandung saat dikejar = tertangkap',()=>{const s=before('L');s.close=5;step(s,.02);assert.equal(s.over.win,false);});
 test('dua geser atas = terbang, 3 bintang',()=>{const o=atFence(0,'up','up');assert.equal(o.why,'Terbang bebas');assert.equal(o.stars,3);});
 test('geser bawah = lolos diam-diam',()=>assert.equal(atFence(1,'down').stars,2));
-test('tanpa aksi = mentok pagar',()=>assert.equal(atFence(0).win,false));
+test('tanpa aksi = tertangkap di pagar',()=>{const o=atFence(0);assert.equal(o.win,false);assert.equal(o.end,'diam');});
+test('satu lompatan = kurang tinggi',()=>assert.equal(atFence(0,'up').why,'Kurang tinggi!'));
 // lewatkan n baris tanpa kena (safe)
 const lewat=(s,n)=>{for(let i=0;i<n;i++){s.safe=1;s.t=LEVEL[s.next][0]-.01;step(s,.02);}};
 test('kejaran selesai setelah 4 rintangan',()=>{const s=newRun();s.close=4;lewat(s,3);assert.equal(s.close,1);lewat(s,1);assert.equal(s.close,0);});
