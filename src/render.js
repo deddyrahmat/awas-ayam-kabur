@@ -118,14 +118,14 @@ try{
 const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x-w/2,y-h,w,h);};
 const text=(s,y,size,c='#fff',x=180)=>{g.fillStyle=c;g.font=`700 ${size}px system-ui,sans-serif`;g.textAlign='center';g.fillText(s,x,y);};
 
-let moved=0;
+let moved=0,plan,planRun=null;
 function world(now){
   const s=run,t=s.t+(mode==='run'?acc:0),d=travel(t) // acc: interpolasi agar gerak halus
 ;
   stripes.position.z=d%3;shops.position.z=d%16;
   for(const [time,row] of rows){
     const z=(time-t)/look(t);
-    row.visible=mode!=='menu'&&z<1.3&&z>-.12;row.position.z=-z*DEPTH;
+    row.visible=mode!=='menu'&&z<1.3&&z>-.3;row.position.z=-z*DEPTH;
   }
   const dt=Math.min(.1,(now-moved)/1000);moved=now;
   hero.position.x+=((s.lane-1)*LX-hero.position.x)*(1-Math.exp(-dt*30));
@@ -147,14 +147,20 @@ function world(now){
   const kedip=!(s.safe>0&&Math.floor(now/80)%2);
   body.visible=kedip;legs.forEach(l=>l.visible=kedip);
   const near=s.close>0||t<2.5||(s.over&&!s.over.win);
-  // pengejar selalu di samping-belakang ayam, menuju sisi tengah, agar tidak menutupinya
-  const sisi=hero.position.x>.5?-1.7:hero.position.x<-.5?1.7:1;
-  chaser.position.x+=(hero.position.x+sisi-chaser.position.x)*(1-Math.exp(-dt*10));
-  chaser.position.z+=((near?2.8:4.2)-chaser.position.z)*(1-Math.exp(-dt*5));
+  // abang menghindar: pindah jalur, lompat, runduk, atau mundur
+  if(planRun!==s){planRun=s;plan={i:-1,lane:2,back:false,kind:'.'};chaser.position.x=LX;}
+  plan=chaserPlan(LEVEL,s,plan);
+  chaser.position.x+=((plan.lane-1)*LX-chaser.position.x)*(1-Math.exp(-dt*14));
+  chaser.position.z+=((plan.back?7.5:near?2.8:4.2)-chaser.position.z)*(1-Math.exp(-dt*10));
+  // beda = selisih waktu dengan saat rintangan sampai di posisi abang
+  const beda=plan.i<0?9:t-LEVEL[plan.i][0]-chaser.position.z*look(t)/DEPTH;
+  const aksi=Math.abs(beda)<.3?Math.cos(beda/.3*Math.PI/2):0;
+  const lompat=aksi>0&&(plan.kind==='L'||plan.kind==='K'),runduk=aksi>0&&plan.kind==='H';
+  chaser.scale.y=runduk?.5:1;
   const ayun=mode==='run'?Math.sin(t*(near?17:13)):0;
-  chaser.position.y=Math.abs(ayun)*.08;
+  chaser.position.y=lompat?1.3*Math.sqrt(aksi):runduk?0:Math.abs(ayun)*.08;
   kaki.forEach((k,i)=>k.rotation.x=(i?-1:1)*ayun*.8);
-  lengan.forEach((l,i)=>l.rotation.x=near&&i?2.4+ayun*.2:(i?1:-1)*ayun*.9); // saat dekat, tangan menjulur
+  lengan.forEach((l,i)=>l.rotation.x=near&&i&&!lompat&&!runduk?2.4+ayun*.2:(i?1:-1)*ayun*.9); // saat dekat, tangan menjulur
   const fz=(FENCE-t)/look(t);
   fence.visible=fz<1.5;fence.position.z=-Math.max(0,fz)*DEPTH-.6;
   const u=(now-buluAt)/1000;
