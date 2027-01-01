@@ -67,7 +67,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rec));}catch(e){}};
 
 /* ===== APP STATE: menu | run | pause | count | result ===== */
 let mode='menu', run=newRun(), count=0, overAt=0;
-function start(){if(!R)return;run=newRun();mode='run';}
+function start(){if(!R)return;worst=0;run=newRun();mode='run';}
 function pause(){if(mode==='run'||mode==='count')mode='pause';}
 function tap(){
   if(mode==='menu'||(mode==='result'&&performance.now()-overAt>500)) start();
@@ -109,7 +109,7 @@ addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 addEventListener('blur',pause);
 function fit(){
-  const h=document.body.clientHeight,w=document.body.clientWidth,k=Math.min(w/360,h/640),d=Math.min(devicePixelRatio||1,2);
+  const h=document.body.clientHeight,w=document.body.clientWidth,k=Math.min(w/360,h/640),d=Math.min(devicePixelRatio||1,1.25);
   cv.style.width=360*k+'px';cv.style.height=640*k+'px';
   cv.width=360*k*d;cv.height=640*k*d;g.setTransform(k*d,0,0,k*d,0,0);
   if(landscape())pause();
@@ -121,64 +121,94 @@ const DEPTH=32, LX=1.7;
 const look=t=>1.9-.8*Math.min(1,t/FENCE); // jendela reaksi (detik)
 const travel=t=>-DEPTH*FENCE/.8*Math.log(look(t)/1.9); // jarak tempuh, sinkron dengan rintangan
 let R=null,scene,cam,hero,body,wings,chaser,fence;
-const shops=[],stripes=[],rows=[];
+const rows=[];
+let shops,stripes;
+// pengukur: fps, frame terlama, dan resolusi adaptif
+let prev=0,sum=0,n=0,worst=0,fps=0,slow=0,ratio=1;
+function meter(now){
+  const ms=prev?now-prev:16;prev=now;
+  if(mode!=='run'||ms>500)return;
+  sum+=ms;n++;worst=Math.max(worst,ms);
+  if(sum<1000)return;
+  fps=Math.round(n*1000/sum);sum=0;n=0;
+  slow=fps<45?slow+1:0;
+  if(slow>=2&&ratio>.6){ratio-=.2;slow=0;R.setPixelRatio(ratio);R.setSize(360,640,false);}
+}
 try{
-  R=new THREE.WebGLRenderer({canvas:document.getElementById('w'),antialias:true});
-  R.setPixelRatio(Math.min(devicePixelRatio||1,1.5));R.setSize(360,640,false);
+  R=new THREE.WebGLRenderer({canvas:document.getElementById('w'),antialias:false,powerPreference:'high-performance'});
+  R.setPixelRatio(1);R.setSize(360,640,false);
   scene=new THREE.Scene();
   scene.background=new THREE.Color('#9fc7d9');scene.fog=new THREE.Fog('#9fc7d9',32,56);
   cam=new THREE.PerspectiveCamera(62,360/640,.1,70);cam.position.set(0,4.5,7);cam.lookAt(0,1,-5);
-  scene.add(new THREE.HemisphereLight('#ffffff','#665544',.85));
-  const sun=new THREE.DirectionalLight('#ffffff',.45);sun.position.set(3,8,5);scene.add(sun);
-  const geo=new THREE.BoxGeometry(1,1,1),mats={};
-  const mat=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+  // satu material tanpa lampu; bayangan sisi ditanam di warna vertex
+  const geo=new THREE.BoxGeometry(1,1,1),flat=new THREE.MeshBasicMaterial({vertexColors:true});
+  const base=geo.toNonIndexed(),N=base.attributes.normal;
+  // gabungkan semua kotak dalam satu grup menjadi satu mesh (= satu draw call)
+  const bake=g3=>{const P=[],C=[];
+    for(const m of g3.children.filter(o=>o.userData.c)){
+      m.updateMatrix();const a=base.clone().applyMatrix4(m.matrix).attributes.position,c=new THREE.Color(m.userData.c);
+      for(let i=0;i<a.count;i++){const k=N.getY(i)>.5?1:N.getZ(i)>.5?.88:.7;P.push(a.getX(i),a.getY(i),a.getZ(i));C.push(c.r*k,c.g*k,c.b*k);}
+      g3.remove(m);
+    }
+    const b=new THREE.BufferGeometry();
+    b.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+    b.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
+    g3.add(new THREE.Mesh(b,flat));return g3;};
   // y = tinggi sisi bawah kotak
-  const cube=(p,w,h,d,c,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat(c));m.scale.set(w,h,d);m.position.set(x,y+h/2,z);p.add(m);return m;};
+  const cube=(p,w,h,d,c,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo);m.userData.c=c;m.scale.set(w,h,d);m.position.set(x,y+h/2,z);p.add(m);return m;};
   const group=p=>{const g3=new THREE.Group();p.add(g3);return g3;};
-  cube(scene,5.4,.2,70,'#8d8477',0,-.2,-25);
-  for(const x of[-LX/2,LX/2])cube(scene,.05,.01,70,'#cfc8bb',x,0,-25);
-  for(let i=0;i<16;i++)stripes.push(cube(scene,5.4,.01,.12,'#a89f92'));
-  for(let i=0;i<24;i++){
-    const side=i%2?1:-1,h=2.4+(i%3)*.6,sh=group(scene);
-    cube(sh,1.4,h,3.6,['#6f6258','#5f6a62','#77675f','#665e70'][(i>>1)%4],side*3.6);
-    cube(sh,.5,.15,3.2,'#4d463f',side*2.85,1.7);
-    shops.push(sh);
+  const road=group(scene);
+  cube(road,5.4,.2,70,'#8d8477',0,-.2,-25);
+  for(const x of[-LX/2,LX/2])cube(road,.05,.01,70,'#cfc8bb',x,0,-25);
+  bake(road);
+  stripes=group(scene);
+  for(let i=0;i<18;i++)cube(stripes,5.4,.01,.12,'#a89f92',0,.01,8-i*3);
+  bake(stripes);
+  shops=group(scene);
+  for(let i=0;i<40;i++){
+    const side=i%2?1:-1,n=i>>1,h=2.4+(n%4)*.4,z=10-n*4;
+    cube(shops,1.4,h,3.6,['#6f6258','#5f6a62','#77675f','#665e70'][n%4],side*3.6,0,z);
+    cube(shops,.5,.15,3.2,'#4d463f',side*2.85,1.7,z);
   }
+  bake(shops);
   const make={
     L:g3=>cube(g3,1.3,.6,.7,'#ffd23f'),
     H:g3=>{for(const x of[-.72,.72])cube(g3,.1,2.2,.1,'#3aa7ff',x);cube(g3,1.45,1.1,.25,'#3aa7ff',0,1.05);},
     C:g3=>{cube(g3,1.45,1.9,1,'#e5484d',0,.3);for(const x of[-.55,.55])cube(g3,.25,.45,.8,'#2b2024',x);},
     K:g3=>{cube(g3,.8,.45,.6,'#b980f0');for(const x of[-.22,.22])cube(g3,.18,.22,.18,'#b980f0',x,.45);}
   };
+  const prefab={};
+  for(const k in make){const o=new THREE.Group();cube(o,1.5,.02,1.1,'#4f4941',0,.02);make[k](o);prefab[k]=bake(o);}
   for(const [time,lanes] of LEVEL){
-    const row=group(scene);
-    [...lanes].forEach((k,l)=>{if(k==='.')return;const o=group(row);o.position.x=(l-1)*LX;
-      cube(o,1.5,.02,1.1,'#4f4941'); // alas gelap = patokan jarak
-      make[k](o);});
+    const row=group(scene);row.visible=false;
+    [...lanes].forEach((k,l)=>{if(k==='.')return;const o=prefab[k].clone();o.position.x=(l-1)*LX;row.add(o);});
     rows.push([time,row]);
   }
   hero=group(scene);body=group(hero);
   cube(body,.8,.7,.9,'#ffffff',0,.25);cube(body,.45,.45,.45,'#ffffff',0,.95,-.2);
   cube(body,.14,.18,.3,'#e5484d',0,1.4,-.2);cube(body,.2,.14,.2,'#f5a623',0,1.08,-.52);
   for(const x of[-.22,.22])cube(body,.12,.28,.12,'#f5a623',x);
-  wings=[-1,1].map(d=>cube(body,.14,.4,.6,'#e8e8e8',d*.48,.4));
-  cube(hero,.8,.02,.8,'#4f4941').name='bayang';
+  bake(body);
+  wings=[-1,1].map(d=>{const w=group(body);cube(w,.14,.4,.6,'#e8e8e8');bake(w);w.position.set(d*.48,.4,0);return w;});
+  const bayang=group(hero);cube(bayang,.8,.02,.8,'#4f4941',0,.03);bake(bayang);
   chaser=group(scene);
   cube(chaser,.75,.75,.4,'#2f9e68',0,.4);cube(chaser,.4,.4,.4,'#e0a878',0,1.15);
   for(const x of[-.2,.2])cube(chaser,.22,.4,.25,'#2b3a55',x);
+  bake(chaser);
   fence=group(scene);
   for(let i=-6;i<=6;i++)if(Math.abs(i)>1)cube(fence,.3,1.9,.2,'#c4894d',i*.42);
   for(let i=-1;i<=1;i++)cube(fence,.3,1.2,.2,'#c4894d',i*.42,.7); // lubang di bawah
   cube(fence,5.4,.2,.25,'#a56a35',0,1.4);
+  bake(fence);R.compile(scene,cam);
 }catch(e){R=null;}
 
 const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x-w/2,y-h,w,h);};
 const text=(s,y,size,c='#fff',x=180)=>{g.fillStyle=c;g.font=`700 ${size}px system-ui,sans-serif`;g.textAlign='center';g.fillText(s,x,y);};
 
 function world(now){
-  const s=run,t=s.t,d=travel(t),wrap=(v,n)=>((v%n)+n)%n;
-  stripes.forEach((m,i)=>m.position.z=8-wrap(i*3-d,48));
-  shops.forEach((m,i)=>m.position.z=10-wrap((i>>1)*4-d,48));
+  const s=run,t=s.t+(mode==='run'?acc:0),d=travel(t) // acc: interpolasi agar gerak halus
+;
+  stripes.position.z=d%3;shops.position.z=d%16;
   for(const [time,row] of rows){
     const z=(time-t)/look(t);
     row.visible=mode!=='menu'&&z<1.3&&z>-.12;row.position.z=-z*DEPTH;
@@ -201,7 +231,8 @@ function draw(now){
   const s=run,t=s.t;
   g.clearRect(0,0,360,640);
   if(!R){text('3D tidak bisa dimuat. Muat ulang halaman.',320,15,'#fff');return;}
-  world(now);
+  meter(now);world(now);
+  if(mode!=='menu')text(`${fps} fps, terlama ${Math.round(worst)} ms, ${R.info.render.calls} objek, res ${Math.round(ratio*100)}%`,mode==='result'?450:58,11,'#15181c',150);
   // HUD
   if(mode==='run'||mode==='pause'||mode==='count'){
     g.fillStyle='#20252b';g.fillRect(20,24,262,14);
