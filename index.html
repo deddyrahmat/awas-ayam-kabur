@@ -118,7 +118,7 @@ function finish(){
   const pct=Math.min(100,Math.floor(run.t/FENCE*100));
   rec.runs++; rec.best=Math.max(rec.best,pct);
   if(run.over.win){rec.wins++;rec.stars=Math.max(rec.stars,run.over.stars);}
-  sfx(run.over.win?'menang':'kalah');
+  sfx(run.over.win?'menang':'kalah');if(!run.over.win)terkena();
   save(); mode='result'; overAt=performance.now();
 }
 
@@ -163,6 +163,8 @@ const look=t=>1.9-.8*Math.min(1,t/FENCE); // jendela reaksi (detik)
 const travel=t=>-DEPTH*FENCE/.8*Math.log(look(t)/1.9); // jarak tempuh, sinkron dengan rintangan
 let R=null,scene,cam,hero,body,head,legs,wings,chaser,fence;
 const rows=[];
+let bulu=null,buluAt=-1e4;
+function terkena(){buluAt=performance.now();try{navigator.vibrate&&navigator.vibrate(120);}catch(e){}}
 let shops,stripes;
 // pengukur: fps, frame terlama, dan resolusi adaptif
 let prev=0,sum=0,n=0,worst=0,fps=0,stalls=0,stallSwipe=0,lastSwipe=-1e4;
@@ -254,7 +256,10 @@ try{
   for(let i=-6;i<=6;i++)if(Math.abs(i)>1)cube(fence,.3,1.9,.2,'#c4894d',i*.42);
   for(let i=-1;i<=1;i++)cube(fence,.3,1.2,.2,'#c4894d',i*.42,.7); // lubang di bawah
   cube(fence,5.4,.2,.25,'#a56a35',0,1.4);
-  bake(fence);R.compile(scene,cam);
+  bake(fence);
+  // 16 helai bulu dalam satu draw call
+  bulu=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.04,.1),new THREE.MeshBasicMaterial({color:'#ffffff'}),16);
+  bulu.frustumCulled=false;scene.add(bulu);R.compile(scene,cam);
 }catch(e){R=null;}
 
 const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x-w/2,y-h,w,h);};
@@ -293,6 +298,17 @@ function world(now){
   chaser.position.z+=((near?2:3.6)-chaser.position.z)*(1-Math.exp(-dt*5));
   const fz=(FENCE-t)/look(t);
   fence.visible=fz<1.5;fence.position.z=-Math.max(0,fz)*DEPTH-.6;
+  const u=(now-buluAt)/1000;
+  bulu.visible=u>=0&&u<.8;
+  if(bulu.visible){
+    const o=new THREE.Object3D();
+    for(let i=0;i<16;i++){
+      const a=i*2.4,v=1+(i%4)*.4;
+      o.position.set(hero.position.x+Math.cos(a)*v*u,.9+(2+i%3)*u-4*u*u,Math.sin(a)*v*u*.6);
+      o.rotation.set(a+u*9,a,u*7);o.updateMatrix();bulu.setMatrixAt(i,o.matrix);
+    }
+    bulu.instanceMatrix.needsUpdate=true;
+  }
   R.render(scene,cam);
 }
 
@@ -343,7 +359,7 @@ function frame(now){
   acc+=Math.min(.25,(now-last)/1000);last=now;
   while(acc>=DT){
     acc-=DT;
-    if(mode==='run'){const kena=run.stumbles;step(run,DT);if(run.stumbles>kena)sfx('sandung');if(run.over)finish();}
+    if(mode==='run'){const kena=run.stumbles;step(run,DT);if(run.stumbles>kena){sfx('sandung');terkena();}if(run.over)finish();}
     else if(mode==='count'){count-=DT;if(count<=0)mode='run';}
   }
   draw(now);requestAnimationFrame(frame);
