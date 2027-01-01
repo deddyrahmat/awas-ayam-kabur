@@ -181,7 +181,7 @@ function draw(now){
   }
   if(mode!=='run'){
     g.fillStyle='#15181ccc';g.fillRect(30,180,300,250);
-    if(mode==='menu'){text('Ayam Kabur',260,40,'#ffd23f');text('Ketuk untuk mulai',320,20);}
+    if(mode==='menu'){text('Awas Ayam Kabur',260,32,'#ffd23f');text('Ketuk untuk mulai',320,20);}
     if(mode==='pause'){text(landscape()?'Putar HP ke tegak':'Jeda',290,26);if(!landscape())text('Ketuk untuk lanjut',335,18);}
     if(mode==='count')text(Math.ceil(count),335,72,'#ffd23f');
     if(mode==='result'){
