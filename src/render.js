@@ -118,7 +118,7 @@ try{
 const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x-w/2,y-h,w,h);};
 const text=(s,y,size,c='#fff',x=180)=>{g.fillStyle=c;g.font=`700 ${size}px system-ui,sans-serif`;g.textAlign='center';g.fillText(s,x,y);};
 
-let moved=0,jejak=[],jejakRun=null,terlihat=0;
+let moved=0,abangRun=null,jalur=1,dibaca=0;
 function world(now){
   const s=run,t=s.t+(mode==='run'?acc:0),d=travel(t) // acc: interpolasi agar gerak halus
 ;
@@ -147,25 +147,24 @@ function world(now){
   const kedip=!(s.safe>0&&Math.floor(now/80)%2);
   body.visible=kedip;legs.forEach(l=>l.visible=kedip);
   const near=s.close>0||t<2.5||(s.over&&!s.over.win);
-  // abang meniru ayam dengan jeda, jadi hanya ada satu pola gerak di layar
-  if(jejakRun!==s){jejakRun=s;jejak=[];terlihat=t;chaser.position.set((s.lane-1)*LX,0,4);}
-  if(mode==='run')jejak.push({t,lane:s.lane,tinggi:up*(s.flap?1.2:.8),runduk:duck});
-  while(jejak.length>90)jejak.shift();
-  if(s.close>0||s.intro>0||(s.over&&!s.over.win))terlihat=t;
-  const muncul=t-terlihat<.4; // beri waktu melewati rintangan ke-4 sebelum tertinggal
-  chaser.position.z+=((muncul?(s.over&&!s.over.win?3.6:4.5):9.5)-chaser.position.z)*(1-Math.exp(-dt*(muncul?8:3)));
-  chaser.visible=chaser.position.z<7;
+  // abang lari lurus; ia baru bereaksi kalau ada rintangan di jalurnya sendiri
+  if(abangRun!==s){abangRun=s;jalur=s.lane;dibaca=0;chaser.position.set((s.lane-1)*LX,0,4.5);}
+  const kalah=s.over&&!s.over.win,sisa=Math.max(s.close,s.intro);
+  if(!chaser.visible||kalah)jalur=s.lane;
+  while(dibaca<s.next){const row=LEVEL[dibaca++][1];if(row[jalur]!=='.')jalur=s.lane;} // baru lewat ayam: ikuti ayam
+  // sisa>1: mengejar. sisa 1: mulai kendur. sisa 0: tertinggal pelan-pelan
+  const tuju=kalah?3.6:sisa>1?4.5:sisa===1?5.2:7;
+  const laju=tuju<chaser.position.z?6:sisa===1?.5:1.2; // unit per detik
+  if(mode==='run'||kalah)chaser.position.z+=Math.sign(tuju-chaser.position.z)*Math.min(Math.abs(tuju-chaser.position.z),laju*dt);
+  chaser.visible=chaser.position.z<6.4;
   const jeda=chaser.position.z*look(t)/DEPTH;
-  let lalu=jejak[0]||{lane:s.lane,tinggi:0,runduk:false};
-  for(const j of jejak){if(j.t>t-jeda)break;lalu=j;}
-  chaser.position.x+=((lalu.lane-1)*LX-chaser.position.x)*(1-Math.exp(-dt*30));
-  // kalau ayam tersandung, abang tetap melompati atau merunduki rintangan itu
-  let lompat=lalu.tinggi,runduk=lalu.runduk;
+  chaser.position.x+=((jalur-1)*LX-chaser.position.x)*(1-Math.exp(-dt*25));
+  let lompat=0,runduk=false;
   for(const [time,row] of LEVEL){
     const beda=t-time-jeda;
     if(Math.abs(beda)>=.25)continue;
-    const k=row[lalu.lane];
-    if(k==='L'||k==='K')lompat=Math.max(lompat,.8*Math.sqrt(Math.cos(beda/.25*Math.PI/2)));
+    const k=row[jalur];
+    if(k==='L'||k==='K')lompat=.8*Math.sqrt(Math.cos(beda/.25*Math.PI/2));
     if(k==='H')runduk=true;
   }
   chaser.scale.set(.85,runduk?.45:.85,.85);
