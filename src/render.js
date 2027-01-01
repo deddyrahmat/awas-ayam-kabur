@@ -55,17 +55,41 @@ try{
     cube(shops,.5,.15,3.2,'#4d463f',side*2.85,1.7,z);
   }
   bake(shops);
+  // rintangan voxel; ukuran luarnya sama dengan kotak lama, jadi aturan tidak berubah
   const make={
-    L:g3=>cube(g3,1.3,.6,.7,'#ffd23f'),
-    H:g3=>{for(const x of[-.72,.72])cube(g3,.1,2.2,.1,'#3aa7ff',x);cube(g3,1.45,1.1,.25,'#3aa7ff',0,1.05);},
-    C:g3=>{cube(g3,1.45,1.9,1,'#e5484d',0,.3);for(const x of[-.55,.55])cube(g3,.25,.45,.8,'#2b2024',x);},
-    K:g3=>{cube(g3,.8,.45,.6,'#b980f0');for(const x of[-.22,.22])cube(g3,.18,.22,.18,'#b980f0',x,.45);}
+    L:g3=>{ // keranjang sayur
+      cube(g3,1.2,.38,.65,'#b9813f');for(const y of[.1,.25])cube(g3,1.23,.05,.68,'#7d5226',0,y);
+      cube(g3,1.32,.08,.75,'#e0ad62',0,.38);
+      for(const [x,c] of[[-.4,'#4caf50'],[-.13,'#e5484d'],[.14,'#7ccf4f'],[.41,'#f28c28']])cube(g3,.24,.18,.4,c,x,.44);
+    },
+    G:g3=>{ // got
+      cube(g3,1.4,.05,.8,'#1c2a30',0,.04);cube(g3,1.3,.02,.5,'#2f8f9d',0,.09);
+      for(const z of[-.46,.46]){cube(g3,1.5,.24,.14,'#d9d4c7',0,0,z);for(const x of[-.5,0,.5])cube(g3,.24,.03,.15,'#f5c518',x,.24,z);}
+    },
+    H:g3=>{ // jemuran
+      for(const x of[-.72,.72]){cube(g3,.1,2.2,.1,'#8a5a30',x);cube(g3,.18,.12,.18,'#5d3b1e',x,2.2);}
+      cube(g3,1.45,.05,.05,'#f2efe6',0,2.1);
+      [['#3aa7ff',1.05],['#ffd23f',1.3],['#ff6fae',1.12]].forEach(([c,y],i)=>{const x=(i-1)*.46;
+        cube(g3,.4,2.1-y,.08,c,x,y);cube(g3,.4,.12,.09,'#ffffff',x,y+.2);cube(g3,.07,.14,.14,'#e5484d',x,2.04);});
+    },
+    C:g3=>{ // gerobak beratap terpal
+      cube(g3,1.4,.7,.9,'#a8672f',0,.42);for(const y of[.62,.86])cube(g3,1.43,.05,.93,'#6e401c',0,y);
+      for(const x of[-.62,.62]){cube(g3,.18,.55,.6,'#25201e',x);cube(g3,.2,.17,.18,'#c9c2b8',x,.19);cube(g3,.08,.65,.08,'#6e401c',x,1.12,.38);}
+      for(const [x,c] of[[-.4,'#7ccf4f'],[0,'#e5484d'],[.4,'#f28c28']])cube(g3,.36,.3,.6,c,x,1.12);
+      for(let i=0;i<5;i++)cube(g3,.29,.22,1,i%2?'#ffffff':'#e5484d',(i-2)*.29,1.77);
+    },
+    K:g3=>{ // kucing oranye, membelakangi jalan datang
+      cube(g3,.5,.32,.62,'#f08a24',0,.14);cube(g3,.4,.32,.3,'#f59e3f',0,.3,.34);
+      for(const x of[-.13,.13]){cube(g3,.1,.14,.08,'#f08a24',x,.62,.36);cube(g3,.12,.16,.14,'#fbe3c0',x,0,.2);cube(g3,.12,.16,.14,'#fbe3c0',x,0,-.22);cube(g3,.07,.07,.02,'#20252b',x*.7,.47,.5);}
+      cube(g3,.11,.24,.11,'#f08a24',0,.42,-.34);cube(g3,.12,.1,.12,'#fbe3c0',0,.66,-.34);
+      for(const z of[-.14,.08])cube(g3,.52,.04,.08,'#b85f12',0,.46,z);
+    }
   };
   const prefab={};
   for(const k in make){const o=new THREE.Group();cube(o,1.5,.02,1.1,'#4f4941',0,.02);make[k](o);prefab[k]=bake(o);}
   for(const [time,lanes] of LEVEL){
     const row=group(scene);row.visible=false;
-    [...lanes].forEach((k,l)=>{if(k==='.')return;const o=prefab[k].clone();o.position.x=(l-1)*LX;row.add(o);});
+    [...lanes].forEach((k,l)=>{if(k==='.')return;const o=prefab[k==='L'&&(rows.length+l)%2?'G':k].clone();o.position.x=(l-1)*LX;row.add(o);}); // L: keranjang atau got
     rows.push([time,row]);
   }
   // ayam voxel: tiap bagian bergerak punya grup dengan titik putar sendiri (-z = depan)
@@ -97,7 +121,10 @@ try{
     cube(p,.68,.68,.36,'#2f9e68',0,.72);cube(p,.72,.16,.4,'#2b3a55',0,.62);
     cube(p,.76,.2,.42,'#c93a3a',0,1.18);cube(p,.18,.5,.04,'#c93a3a',.2,.74,.2);
     cube(p,.16,.08,.16,'#e0a878',0,1.4);cube(p,.42,.38,.4,'#e0a878',0,1.46);
-    cube(p,.46,.2,.44,'#241a14',0,1.72,.01);cube(p,.46,.18,.06,'#241a14',0,1.55,.2);
+    cube(p,.46,.2,.44,'#241a14',0,1.72,.01);
+    for(const x of[-.24,.24])cube(p,.07,.13,.1,'#c98f62',x,1.58);
+    cube(p,.34,.09,.4,'#f2efe6',0,1.37);cube(p,.7,.07,.38,'#20252b',0,.78);
+    for(const y of[.9,1.06])cube(p,.18,.04,.05,'#ffd23f',.2,y,.21);cube(p,.46,.18,.06,'#241a14',0,1.55,.2);
   });
   kaki=[-1,1].map(d=>anggota(d*.18,.66,0,p=>{
     cube(p,.22,.58,.24,'#2b3a55',0,-.58);cube(p,.24,.08,.34,'#ffd23f',0,-.66,-.04);
