@@ -49,10 +49,24 @@ try{
   for(let i=0;i<18;i++)cube(stripes,5.4,.01,.12,'#a89f92',0,.01,8-i*3);
   bake(stripes);
   shops=group(scene);
+  // lapak pasar: warna redup agar rintangan tetap menonjol; pola berulang tiap 4 petak
+  const TERPAL=['#a0605a','#5b7891','#8f8a58','#87658a'];
   for(let i=0;i<40;i++){
-    const side=i%2?1:-1,n=i>>1,h=2.4+(n%4)*.4,z=10-n*4;
-    cube(shops,1.4,h,3.6,['#6f6258','#5f6a62','#77675f','#665e70'][n%4],side*3.6,0,z);
-    cube(shops,.5,.15,3.2,'#4d463f',side*2.85,1.7,z);
+    const side=i%2?1:-1,n=i>>1,h=2.4+(n%4)*.4,z=10-n*4,j=(n+(i%2)*2)%4;
+    // kotak dengan x diukur dari tengah gang
+    const k=(w,t,d,c,x,y,dz=0)=>cube(shops,w,t,d,c,side*x,y,z+dz);
+    k(1.4,h,3.6,['#8a7666','#74847a','#94807a','#807890'][n%4],3.6,0);
+    k(.06,.7,1,'#4d4038',2.88,h-.95,-.8);k(.06,.7,1,'#4d4038',2.88,h-.95,.8); // jendela
+    for(let m=0;m<6;m++)k(.7,.1,.5,m%2?'#d8d0c0':TERPAL[j],2.85,1.72,(m-2.5)*.5); // terpal bergaris
+    for(const dz of[-1.45,1.45])k(.07,1.72,.07,'#6a4c30',2.72,0,dz);
+    k(.34,.6,2.6,'#85623f',2.86,0);k(.4,.06,2.7,'#a98558',2.84,.6); // meja
+    const isi=[['#b9574e','#c9883f'],['#7d9a52','#a9b465'],['#c4a24a','#b9574e'],['#8a5f8c','#7d9a52']][j];
+    for(let m=0;m<4;m++)k(.28,.17,.48,isi[m%2],2.82,.66,(m-1.5)*.62);
+    if(j%2){ // pedagang
+      k(.3,.5,.4,['#6b6f86','#9a7b62'][j>>1],3,.62,.2);k(.28,.28,.28,'#c89470',3,1.12,.2);k(.32,.08,.32,'#d9c79a',3,1.4,.2);
+    }else{ // tumpukan peti dan karung
+      k(.32,.32,.5,'#9a774c',2.78,0,1.75);k(.28,.28,.42,'#b08d5e',2.8,.32,1.75);k(.34,.48,.42,'#bcab86',2.8,0,-1.75);
+    }
   }
   bake(shops);
   // rintangan voxel; ukuran luarnya sama dengan kotak lama, jadi aturan tidak berubah
