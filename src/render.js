@@ -374,13 +374,13 @@ function world(now){
   R.render(scene,cam);
 }
 
-const bar=document.getElementById('bar'),fill=document.getElementById('fill');
+const logoJudul=document.getElementById('logo'),bar=document.getElementById('bar'),fill=document.getElementById('fill');
 let shown='';
 function draw(now){
   const s=run,t=s.t;
   if(R){meter(now);world(now);}
   const playing=mode==='run'||mode==='pause'||mode==='count';
-  bar.hidden=!playing;
+  bar.hidden=!playing;logoJudul.hidden=mode!=='menu'||!R;
   if(playing)fill.style.transform=`scaleX(${Math.min(1,t/FENCE)})`;
   const key=[mode,Math.ceil(count),s.close>0,t>=FENCE-WARN,s.ups>=2,s.down,fps,Math.round(worst),landscape(),cv.width].join();
   if(key===shown)return;
@@ -398,7 +398,7 @@ function draw(now){
       text('PAGAR!',120,34,'#20252b');
     }
   }
-  if(mode==='menu'){text('Awas Ayam Kabur',166,34,'#20252b');text('Ketuk untuk mulai',202,18,'#20252b');}
+  if(mode==='menu'){text('Ketuk untuk mulai',328,18,'#20252b');}
   else if(mode!=='run'&&mode!=='ending'&&mode!=='intro'){
     g.fillStyle='#15181ccc';g.fillRect(30,180,300,250);
     if(mode==='pause'){text(landscape()?'Putar HP ke tegak':'Jeda',290,26);if(!landscape())text('Ketuk untuk lanjut',335,18);}
