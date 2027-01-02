@@ -1,13 +1,17 @@
 'use strict';
 /* ===== APP STATE: menu | run | pause | count | result ===== */
 let mode='menu', run=newRun(), count=0, overAt=0, akhir=0;
-const ADEGAN=2.4; // lama adegan di pagar (detik)
+const ADEGAN=2; // lama adegan di pagar (detik)
 function hasil(){mode='result';overAt=performance.now();}
 function start(){if(!R)return;worst=0;stalls=0;stallSwipe=0;run=newRun();mode='run';audio();sfx('mulai');}
-function pause(){if(mode==='run'||mode==='count')mode='pause';}
+const PEMBUKA=2; // lama intro (detik)
+function mulaiIntro(){run=newRun();worst=0;stalls=0;stallSwipe=0;akhir=0;mode='intro';audio();sfx('mulai');}
+function pause(){if(mode==='intro'||mode==='run'||mode==='count')mode='pause';}
 function tap(){
   if(mode==='ending'){if(akhir>.3)hasil();}
-  else if(mode==='menu'||(mode==='result'&&performance.now()-overAt>500)) start();
+  else if(mode==='menu'){if(R)mulaiIntro();}
+  else if(mode==='intro'){if(akhir>.2)mode='run';}
+  else if((mode==='result'&&performance.now()-overAt>500)) start();
   else if(mode==='pause'&&!landscape()){mode='count';count=3;}
 }
 function input(c){if(mode==='run'){lastSwipe=performance.now();
