@@ -5,7 +5,7 @@ const look=t=>1.9-.8*Math.min(1,t/FENCE); // jendela reaksi (detik)
 const travel=t=>-DEPTH*FENCE/.8*Math.log(look(t)/1.9); // jarak tempuh, sinkron dengan rintangan
 let R=null,scene,cam,hero,body,head,legs,wings,chaser,kaki,lengan,fence;
 const rows=[];
-let kandang=null,pintu=null;
+let kandang=null,pintu=null,pikul=null,tali=null,tadiIntro=false;
 let bulu=null,buluAt=-1e4;
 function terkena(){buluAt=performance.now();try{navigator.vibrate&&navigator.vibrate(120);}catch(e){}}
 let shops,stripes;
@@ -177,6 +177,14 @@ try{
   for(let x=.15;x<1.4;x+=.28)cube(pintu,.06,1.6,.06,'#e0ad62',x,.15);
   for(const y of[.15,.9,1.65])cube(pintu,1.34,.09,.08,'#e0ad62',.7,y);
   bake(pintu);pintu.position.set(-.7,0,-.78);
+  // pikulan bambu dengan keranjang penyeimbang di ujung lain
+  pikul=group(scene);
+  cube(pikul,2.9,.09,.09,'#c9a45c',0,0);
+  cube(pikul,.04,.65,.04,'#5d3b1e',1.3,-.65);
+  cube(pikul,.6,.35,.5,'#b9813f',1.3,-.98);cube(pikul,.66,.07,.56,'#e0ad62',1.3,-.65);
+  for(const [x,c] of[[-.15,'#4caf50'],[.15,'#e5484d']])cube(pikul,.24,.14,.3,c,1.3+x,-.6);
+  bake(pikul);
+  tali=group(scene);cube(tali,.04,.22,.04,'#5d3b1e',-.45,1.08,1.3);bake(tali);
   // 16 helai bulu dalam satu draw call
   bulu=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.04,.1),new THREE.MeshBasicMaterial({color:'#ffffff'}),16);
   bulu.frustumCulled=false;scene.add(bulu);R.compile(scene,cam);
@@ -215,18 +223,42 @@ function adeganPagar(now){
   chaser.position.z=bz;chaser.position.y=0;chaser.scale.set(.85,tunduk?.5:.85,.85);
   if(tangkap)lengan.forEach(l=>l.rotation.x=1.6+Math.min(1,e/1.5)*.6);
 }
-// layar judul dan intro: ayam di kandang, pintu terbuka, lalu kabur
+// layar judul dan intro: abang memikul kandang, tersandung, kandang jatuh, ayam kabur
+
 function pembuka(now){
   const diam=mode==='menu',intro=mode==='intro';
-  kandang.visible=diam||intro;
-  if(!kandang.visible)return;
-  const e=intro?akhir:0,buka=Math.min(1,e/.4),lari=Math.max(0,e-.4)/1.4;
-  pintu.rotation.y=buka*2.1;kandang.position.z=lari*lari*11; // kandang tertinggal di belakang
-  chaser.visible=true;chaser.position.set(1.75,lari>0&&lari<.35?Math.sin(lari/.35*Math.PI)*.4:0,2.2+lari*2.3);
-  lengan.forEach(l=>l.rotation.x=intro&&e>.4?2.6+Math.sin(now/70)*.3:0); // kaget
-  if(diam){body.position.y=0;head.rotation.x=Math.max(0,Math.sin(now/320))*.3;}
-  else if(lari>0){hero.position.y=Math.sin(Math.min(1,lari*2)*Math.PI)*.7;
-    wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(1.2+Math.sin(now/35)*.7));}
+  hero.scale.setScalar(1);hero.rotation.z=0;
+  kandang.visible=pikul.visible=tali.visible=diam||intro;
+  if(!diam&&!intro){
+    if(tadiIntro){chaser.position.set(0,0,4.5);chaser.visible=true;} // termasuk saat dilewati
+    tadiIntro=false;return;
+  }
+  tadiIntro=intro;
+  const e=intro?akhir:0,antara=(x,y)=>Math.max(0,Math.min(1,(e-x)/(y-x)));
+  const jatuh=antara(.08,.5),hantam=antara(.5,.9),intip=antara(.95,1.2),lari=antara(1.35,2);
+  // kandang: tergantung di pikulan, terlempar, lalu berguncang di tanah
+  const kecil=.6+.4*jatuh,goyang=e>.5&&e<.9?Math.sin(now/22)*.18*(1-hantam):0;
+  kandang.scale.setScalar(kecil);
+  kandang.position.set(-.45*(1-jatuh)-lari*2.4,.18*(1-jatuh)+Math.sin(jatuh*Math.PI)*1.3,1.3*(1-jatuh)+lari*lari*2.5);
+  kandang.rotation.z=Math.sin(jatuh*Math.PI)*.7+goyang;
+  pintu.rotation.x=-hantam*1.5; // pintu lepas dan rebah
+  pintu.rotation.y=0;
+  hero.scale.setScalar(kecil);
+  hero.position.set(kandang.position.x,kandang.position.y*(1-lari)+Math.sin(lari*Math.PI)*.8,lari>0?0:kandang.position.z-intip*.45);
+  if(lari>0)hero.position.x=0;else hero.rotation.z=kandang.rotation.z; // ayam ikut miring
+  body.visible=true;legs.forEach(l=>{l.visible=true;l.position.y=.4;l.scale.y=1;l.rotation.x=0;});
+  body.position.y=0;body.scale.y=1;
+  head.position.set(0,.95,-.34-intip*.12);head.rotation.x=diam?Math.max(0,Math.sin(now/320))*.3:0;
+  wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(jatuh>0&&e<.9||lari>0?1.2+Math.sin(now/35)*.7:0));
+  // abang: tersandung ke depan, bangun, lalu mengejar
+  const jerembap=antara(0,.3)*(1-antara(1.1,1.5));
+  chaser.visible=true;chaser.scale.set(.85,.85,.85);
+  chaser.position.set(.9*(1-lari*lari),0,1.3+lari*3.2);chaser.rotation.x=-jerembap*1.35;
+  chaser.position.y=-jerembap*.25; // jatuh berlutut
+  lengan.forEach(l=>l.rotation.x=e===0?1.5:e<1.35?1.5+jerembap:2.5+Math.sin(now/70)*.3);
+  kaki.forEach((k,i)=>k.rotation.x=lari>0?(i?-1:1)*Math.sin(now/60)*.8:0);
+  pikul.position.set(.9,1.25*(1-jatuh)+.06,1.3);pikul.rotation.z=jatuh*.12;
+  tali.visible=e<.08;
 }
 let moved=0,abangRun=null,jalur=1,dibaca=0;
 function world(now){

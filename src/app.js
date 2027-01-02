@@ -4,7 +4,7 @@ let mode='menu', run=newRun(), count=0, overAt=0, akhir=0;
 const ADEGAN=2; // lama adegan di pagar (detik)
 function hasil(){mode='result';overAt=performance.now();}
 function start(){if(!R)return;worst=0;stalls=0;stallSwipe=0;run=newRun();mode='run';audio();sfx('mulai');}
-const PEMBUKA=1.8; // lama intro (detik)
+const PEMBUKA=2; // lama intro (detik)
 function mulaiIntro(){run=newRun();worst=0;stalls=0;stallSwipe=0;akhir=0;mode='intro';audio();sfx('mulai');}
 function pause(){if(mode==='intro'||mode==='run'||mode==='count')mode='pause';}
 function tap(){

@@ -4,6 +4,7 @@ let ac=null,muted=false;
 try{muted=localStorage.getItem(KEY+'.mute')==='1';}catch(e){}
 // [frekuensi awal, akhir, durasi, jeda mulai, bentuk gelombang]
 const SFX={
+  brak:[[170,40,.25,0,'sawtooth'],[95,40,.22,.05,'square']],
   mulai:[[520,760,.07,0,'square'],[520,820,.09,.11,'square']],
   lompat:[[280,620,.14,0,'triangle']],
   kepak:[[190,90,.06,0,'sawtooth'],[200,90,.06,.09,'sawtooth'],[210,90,.06,.18,'sawtooth']],
