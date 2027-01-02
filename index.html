@@ -3,6 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>Awas Ayam Kabur</title>
+<meta name="description" content="Ayam lepas dari kandang! Kabur lewat gang pasar sebelum tertangkap.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Awas Ayam Kabur">
+<meta property="og:description" content="Ayam lepas dari kandang! Kabur lewat gang pasar sebelum tertangkap.">
+<meta property="og:url" content="https://awas-ayam-kabur.vercel.app/">
+<meta property="og:image" content="https://awas-ayam-kabur.vercel.app/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="claude:search" content="Prototipe game lari 3D tiga jalur bergaya kotak tanpa aset. Pemain menggeser untuk pindah jalur, lompat, kepak, dan merunduk sambil dikejar, lalu kabur lewat pagar.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <style>
@@ -15,10 +27,11 @@ canvas{touch-action:none;user-select:none;-webkit-user-select:none;display:block
 #fill{height:100%;background:#ffd23f;transform-origin:left;transform:scaleX(0);will-change:transform}
 #mute{position:absolute;right:3.8%;top:12.5%;width:11%;aspect-ratio:1;z-index:2;border:0;background:#20252b;color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer}
 #mute[aria-pressed="true"]{text-decoration:line-through;color:#8b929a}
+#logo{position:absolute;left:50%;top:3%;height:44%;transform:translateX(-50%);pointer-events:none;z-index:1}
 </style>
 </head>
 <body>
-<div id="s"><canvas id="w"></canvas><canvas id="c" aria-label="Game Ayam Kabur. Panah untuk bergerak, Enter untuk mulai, P untuk jeda."></canvas><button id="mute" aria-label="Matikan suara">♪</button><div id="bar" hidden><div id="fill"></div></div></div>
+<div id="s"><canvas id="w"></canvas><canvas id="c" aria-label="Game Ayam Kabur. Panah untuk bergerak, Enter untuk mulai, P untuk jeda."></canvas><button id="mute" aria-label="Matikan suara">♪</button><img id="logo" src="assets/logo.png" alt="Awas Ayam Kabur" hidden><div id="bar" hidden><div id="fill"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="src/level.js"></script>
 <script src="src/domain.js"></script>
