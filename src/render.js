@@ -5,6 +5,7 @@ const look=t=>1.9-.8*Math.min(1,t/FENCE); // jendela reaksi (detik)
 const travel=t=>-DEPTH*FENCE/.8*Math.log(look(t)/1.9); // jarak tempuh, sinkron dengan rintangan
 let R=null,scene,cam,hero,body,head,legs,wings,chaser,kaki,lengan,fence;
 const rows=[];
+let jaring=null,marah=null;
 let helmItem=null,helmKepala=null,pentalAt=-1e4;
 function helmPental(){pentalAt=performance.now();}
 let kandang=null,pintu=null,pikul=null,tali=null,tadiIntro=false;
@@ -103,10 +104,14 @@ try{
     }
   };
   const prefab={};
+  make.T=g3=>{ // terpal rendah: tepi bawahnya setinggi jemuran
+    for(const x of[-.72,.72])cube(g3,.1,1.65,.1,'#6a4c30',x);
+    for(let i=0;i<5;i++){const c=i%2?'#ffffff':'#1f8fe0';cube(g3,.3,.14,.9,c,(i-2)*.3,1.38);cube(g3,.3,.28,.05,c,(i-2)*.3,1.1,.43);cube(g3,.14,.1,.05,c,(i-2)*.3,1.02,.43);}
+  };
   for(const k in make){const o=new THREE.Group();cube(o,1.5,.02,1.1,'#4f4941',0,.02);make[k](o);prefab[k]=bake(o);}
   for(const [time,lanes] of LEVEL){
     const row=group(scene);row.visible=false;
-    [...lanes].forEach((k,l)=>{if(k==='.')return;const o=prefab[k==='L'&&(rows.length+l)%2?'G':k].clone();o.position.x=(l-1)*LX;row.add(o);}); // L: keranjang atau got
+    [...lanes].forEach((k,l)=>{if(k==='.')return;const o=prefab[(rows.length+l)%2?({L:'G',H:'T'}[k]||k):k].clone();o.position.x=(l-1)*LX;row.add(o);}); // L: keranjang atau got
     rows.push([time,row]);
   }
   // ayam voxel: tiap bagian bergerak punya grup dengan titik putar sendiri (-z = depan)
@@ -179,6 +184,16 @@ try{
   for(let x=.15;x<1.4;x+=.28)cube(pintu,.06,1.6,.06,'#e0ad62',x,.15);
   for(const y of[.15,.9,1.65])cube(pintu,1.34,.09,.08,'#e0ad62',.7,y);
   bake(pintu);pintu.position.set(-.7,0,-.78);
+  // perlengkapan abang saat agresif: jaring ayam (diayun ke samping, tetap rendah) dan tanda marah
+  jaring=group(chaser);
+  cube(jaring,.4,.07,.07,'#8a5a30',.2,0);
+  for(const z of[-.28,.28])cube(jaring,.4,.07,.07,'#d9d4c7',.55,0,z*.75);
+  for(const x of[.36,.74])cube(jaring,.07,.07,.46,'#d9d4c7',x,0);
+  for(let i=-1;i<=1;i++){cube(jaring,.36,.03,.03,'#f2efe6',.55,-.18,i*.12);cube(jaring,.03,.03,.38,'#f2efe6',.55+i*.12,-.18);}
+  bake(jaring);jaring.position.set(.4,.95,0);
+  marah=group(chaser);
+  for(const [x,y] of[[-.09,0],[.09,0],[-.09,.2],[.09,.2]])cube(marah,.07,.14,.07,'#ff2d20',x,y);
+  bake(marah);marah.position.set(.32,2.02,0);
   // helm gayung: satu di jalan, satu di kepala ayam
   const gayung=p=>{const h=group(p);cube(h,.54,.22,.5,'#2f7de1');cube(h,.6,.06,.56,'#5aa2ff');cube(h,.1,.08,.42,'#2f7de1',0,.08,.42);return bake(h);};
   helmItem=gayung(scene);helmKepala=gayung(head);helmKepala.position.y=.46;
@@ -228,6 +243,20 @@ function adeganPagar(now){
   chaser.position.z=bz;chaser.position.y=0;chaser.scale.set(.85,tunduk?.5:.85,.85);
   if(tangkap)lengan.forEach(l=>l.rotation.x=1.6+Math.min(1,e/1.5)*.6);
 }
+// setelah ayam tersandung: abang menerjang, condong, mengayun jaring, dan layar berguncang
+function agresif(now){
+  const s=run,aktif=s.close>0&&(mode==='run'||mode==='pause'||mode==='count');
+  jaring.visible=marah.visible=aktif;
+  const guncang=Math.max(0,1-(now-buluAt)/320);
+  cam.position.x=Math.sin(now/19)*.22*guncang;cam.position.y+=Math.cos(now/23)*.14*guncang;
+  if(!aktif)return;
+  const ayun=Math.max(0,Math.sin(s.t*Math.PI*2)); // satu ayunan per detik
+  jaring.rotation.y=ayun*1.1;
+  chaser.rotation.x=-.1;lengan[1].rotation.x=1.2+ayun*.5;
+  const langkah=Math.sin(s.t*25);kaki.forEach((k,i)=>k.rotation.x=(i?-1:1)*langkah);
+  marah.scale.setScalar(1+Math.sin(now/80)*.15);
+}
+
 // layar judul dan intro: abang memikul kandang, tersandung, kandang jatuh, ayam kabur
 
 function pembuka(now){
@@ -301,7 +330,7 @@ function world(now){
   while(dibaca<s.next){const row=LEVEL[dibaca++][1];if(row[jalur]!=='.')jalur=row[s.lane]==='C'?row.search(/[^C]/):s.lane;} // baru lewat ayam: ikuti ayam
   // sisa>1: mengejar. sisa 1: mulai kendur. sisa 0: tertinggal pelan-pelan
   const tuju=kalah?3.6:sisa>1?4.5:sisa===1?5.2:7;
-  const laju=tuju<chaser.position.z?6:sisa===1?.5:1.2; // unit per detik
+  const laju=tuju<chaser.position.z?(s.close>0?14:6):sisa===1?.5:1.2; // unit per detik
   if(mode==='run'||kalah)chaser.position.z+=Math.sign(tuju-chaser.position.z)*Math.min(Math.abs(tuju-chaser.position.z),laju*dt);
   chaser.visible=chaser.position.z<6.4;
   const jeda=chaser.position.z*look(t)/DEPTH;
@@ -341,6 +370,7 @@ function world(now){
   body.rotation.x=s.oleng>0?-Math.sin((.45-s.oleng)/.45*Math.PI)*.7:0; // tersandung
   adeganPagar(now);
   pembuka(now);
+  agresif(now);
   R.render(scene,cam);
 }
 
@@ -363,7 +393,7 @@ function draw(now){
   }
   if(mode==='run'||mode==='pause'||mode==='count'){
     box(326,52,40,40,'#20252b');text('II',40,20,'#fff',326);
-    if(s.close>0)text('Abang dekat!',66,18,'#e5484d');
+    if(s.close>0)text('Abang dekat!',90,20,'#c81e24');
     if(!s.over&&t>=FENCE-WARN){
       text('PAGAR!',120,34,'#20252b');
     }
