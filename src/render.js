@@ -5,6 +5,8 @@ const look=t=>1.9-.8*Math.min(1,t/FENCE); // jendela reaksi (detik)
 const travel=t=>-DEPTH*FENCE/.8*Math.log(look(t)/1.9); // jarak tempuh, sinkron dengan rintangan
 let R=null,scene,cam,hero,body,head,legs,wings,chaser,kaki,lengan,fence;
 const rows=[];
+let helmItem=null,helmKepala=null,pentalAt=-1e4;
+function helmPental(){pentalAt=performance.now();}
 let kandang=null,pintu=null,pikul=null,tali=null,tadiIntro=false;
 let bulu=null,buluAt=-1e4;
 function terkena(){buluAt=performance.now();try{navigator.vibrate&&navigator.vibrate(120);}catch(e){}}
@@ -177,6 +179,9 @@ try{
   for(let x=.15;x<1.4;x+=.28)cube(pintu,.06,1.6,.06,'#e0ad62',x,.15);
   for(const y of[.15,.9,1.65])cube(pintu,1.34,.09,.08,'#e0ad62',.7,y);
   bake(pintu);pintu.position.set(-.7,0,-.78);
+  // helm gayung: satu di jalan, satu di kepala ayam
+  const gayung=p=>{const h=group(p);cube(h,.54,.22,.5,'#2f7de1');cube(h,.6,.06,.56,'#5aa2ff');cube(h,.1,.08,.42,'#2f7de1',0,.08,.42);return bake(h);};
+  helmItem=gayung(scene);helmKepala=gayung(head);helmKepala.position.y=.46;
   // pikulan bambu dengan keranjang penyeimbang di ujung lain
   pikul=group(scene);
   cube(pikul,2.9,.09,.09,'#c9a45c',0,0);
@@ -293,7 +298,7 @@ function world(now){
   if(abangRun!==s){abangRun=s;jalur=s.lane;dibaca=0;chaser.position.set((s.lane-1)*LX,0,4.5);}
   const kalah=s.over&&!s.over.win,sisa=Math.max(s.close,s.intro);
   if(!chaser.visible||kalah)jalur=s.lane;
-  while(dibaca<s.next){const row=LEVEL[dibaca++][1];if(row[jalur]!=='.')jalur=s.lane;} // baru lewat ayam: ikuti ayam
+  while(dibaca<s.next){const row=LEVEL[dibaca++][1];if(row[jalur]!=='.')jalur=row[s.lane]==='C'?row.search(/[^C]/):s.lane;} // baru lewat ayam: ikuti ayam
   // sisa>1: mengejar. sisa 1: mulai kendur. sisa 0: tertinggal pelan-pelan
   const tuju=kalah?3.6:sisa>1?4.5:sisa===1?5.2:7;
   const laju=tuju<chaser.position.z?6:sisa===1?.5:1.2; // unit per detik
@@ -327,6 +332,13 @@ function world(now){
     }
     bulu.instanceMatrix.needsUpdate=true;
   }
+  // helm di jalan, di kepala, atau terpental
+  const hz=(HELM.t-t)/look(t),terbang=(now-pentalAt)/600;
+  helmKepala.visible=s.helm&&mode!=='menu'&&mode!=='intro';
+  helmItem.visible=terbang<1||(mode!=='menu'&&mode!=='intro'&&!s.helmLewat&&hz<1.3);
+  if(terbang<1){helmItem.position.set(hero.position.x+terbang*1.6,1.6+Math.sin(terbang*Math.PI)*1.6,terbang);helmItem.rotation.set(terbang*9,0,terbang*7);helmItem.scale.setScalar(1);}
+  else{helmItem.position.set((HELM.lane-1)*LX,.7+Math.sin(now/200)*.15,-hz*DEPTH);helmItem.rotation.set(0,now/300,0);helmItem.scale.setScalar(1.6);}
+  body.rotation.x=s.oleng>0?-Math.sin((.45-s.oleng)/.45*Math.PI)*.7:0; // tersandung
   adeganPagar(now);
   pembuka(now);
   R.render(scene,cam);
@@ -367,7 +379,8 @@ function draw(now){
       text(o.win?'★'.repeat(o.stars)+'☆'.repeat(3-o.stars):o.end?'Tinggal selangkah lagi!':Math.floor(t/FENCE*100)+'% menuju pagar',285,o.win?40:20,'#fff');
       text(`Rekor ${rec.best}%, bintang ${rec.stars}`,330,16);
       text(`Run ${rec.runs}, menang ${rec.wins}`,354,16);
-      text('Ketuk: Kabur lagi',402,22,'#ffd23f');
+      text(`Kucing terinjak ${s.kucing}, ending ${(rec.endings||[]).length}/2`,378,16);
+      text('Ketuk: Kabur lagi',412,22,'#ffd23f');
     }
   }
 }

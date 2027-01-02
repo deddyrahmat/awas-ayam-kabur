@@ -20,7 +20,7 @@ function input(c){if(mode==='run'){lastSwipe=performance.now();
 function finish(){
   const pct=Math.min(100,Math.floor(run.t/FENCE*100));
   rec.runs++; rec.best=Math.max(rec.best,pct);
-  if(run.over.win){rec.wins++;rec.stars=Math.max(rec.stars,run.over.stars);}
+  if(run.over.win){rec.endings=[...new Set([...(rec.endings||[]),run.over.end])];rec.wins++;rec.stars=Math.max(rec.stars,run.over.stars);}
   sfx(run.over.win?'menang':'kalah');if(!run.over.win)terkena();
   save(); akhir=0;
   if(run.over.end)mode='ending'; else hasil();
