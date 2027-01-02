@@ -28,3 +28,6 @@ test('satu lompatan = kurang tinggi',()=>assert.equal(atFence(0,'up').why,'Kuran
 const lewat=(s,n)=>{for(let i=0;i<n;i++){s.safe=1;s.t=LEVEL[s.next][0]-.01;step(s,.02);}};
 test('kejaran selesai setelah 4 rintangan',()=>{const s=newRun();s.close=4;lewat(s,3);assert.equal(s.close,1);lewat(s,1);assert.equal(s.close,0);});
 test('abang pembuka tidak membuat sandungan pertama fatal',()=>{const s=before('L');assert.equal(s.intro,4);step(s,.02);assert.equal(s.over,null);assert.equal(s.close,4);});
+test('helm menahan satu kesalahan termasuk gerobak, lalu habis',()=>{const s=before('C');s.helm=true;step(s,.02);assert.equal(s.over,null);assert.equal(s.helm,false);assert.equal(s.stumbles,0);assert.ok(s.safe>0);});
+test('helm diambil hanya di jalurnya',()=>{for(const [lane,dapat] of[[1,true],[0,false]]){const s=newRun();s.lane=lane;s.safe=99;s.t=40;step(s,.02);assert.equal(s.helm,dapat);}});
+test('kucing yang diinjak dihitung',()=>{const s=before('K');command(s,'up');step(s,.02);assert.equal(s.kucing,1);});

@@ -5,6 +5,10 @@ try{muted=localStorage.getItem(KEY+'.mute')==='1';}catch(e){}
 // [frekuensi awal, akhir, durasi, jeda mulai, bentuk gelombang]
 const SFX={
   brak:[[170,40,.25,0,'sawtooth'],[95,40,.22,.05,'square']],
+  teriak:[[300,460,.12,0,'sawtooth'],[460,230,.28,.13,'sawtooth']],
+  helm:[[660,990,.09,0,'triangle'],[990,1320,.12,.09,'triangle']],
+  prang:[[1200,300,.1,0,'square'],[500,120,.2,.08,'square']],
+  kucing:[[700,1100,.1,0,'triangle'],[1100,500,.18,.1,'triangle']],
   mulai:[[520,760,.07,0,'square'],[520,820,.09,.11,'square']],
   lompat:[[280,620,.14,0,'triangle']],
   kepak:[[190,90,.06,0,'sawtooth'],[200,90,.06,.09,'sawtooth'],[210,90,.06,.18,'sawtooth']],
