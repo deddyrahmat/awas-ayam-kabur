@@ -9,6 +9,7 @@ const SFX={
   helm:[[660,990,.09,0,'triangle'],[990,1320,.12,.09,'triangle']],
   prang:[[1200,300,.1,0,'square'],[500,120,.2,.08,'square']],
   kucing:[[700,1100,.1,0,'triangle'],[1100,500,.18,.1,'triangle']],
+  petok:[[720,430,.06,0,'square'],[740,420,.06,.09,'square'],[960,340,.15,.18,'square']],
   mulai:[[520,760,.07,0,'square'],[520,820,.09,.11,'square']],
   lompat:[[280,620,.14,0,'triangle']],
   kepak:[[190,90,.06,0,'sawtooth'],[200,90,.06,.09,'sawtooth'],[210,90,.06,.18,'sawtooth']],
